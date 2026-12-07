@@ -30,7 +30,22 @@ jobs:
         run: poetry install --no-root
       - name: Confirm patched filelock is installed
         working-directory: gitlab-api-test-python-generator-cli
-        run: poetry run python -c "from importlib.metadata import version; assert version('filelock') == '4.2.8'"
+        run: |
+          poetry run python - <<'PY'
+          from importlib.metadata import version
+          from pathlib import Path
+          import tomllib
+          from packaging.version import Version
+
+          lock = tomllib.loads(Path("poetry.lock").read_text(encoding="utf-8"))
+          locked = [pkg["version"] for pkg in lock["package"] if pkg["name"] == "filelock"]
+          installed = version("filelock")
+          if locked != [installed]:
+              raise SystemExit(f"filelock version mismatch: installed={installed}, locked={locked}")
+          if Version(installed) < Version("4.2.8"):
+              raise SystemExit(f"filelock {installed} is below the security minimum 4.2.8")
+          print(f"Verified locked filelock {installed} (minimum 4.2.8)")
+          PY
 
   npm-lock:
     runs-on: ubuntu-latest
