@@ -21,7 +21,7 @@
   var helpBtn = document.getElementById('helpBtn');
   var closeHelpBtn = document.getElementById('closeHelpBtn');
   var helpModal = document.getElementById('helpModal');
-  var langToggleBtn = document.getElementById('langToggleBtn');
+  const langToggleBtn = document.getElementById('langToggleBtn');
 
   var indexEl = requireElement('indexHtml', HTMLTextAreaElement);
   var styleEl = requireElement('styleCss', HTMLTextAreaElement);
