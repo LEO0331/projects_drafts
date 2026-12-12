@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('skill-gen web UI', () => {
   test('generates SKILL.md from pasted content', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
 
     await page.getByLabel('Feature Name').fill('E2EFeature');
     await page.locator('#indexHtml').fill('<html><head><title>E2E Title</title></head><body><div id="app"></div></body></html>');
@@ -20,7 +20,7 @@ test.describe('skill-gen web UI', () => {
   });
 
   test('loads inputs via upload files', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
 
     await page.locator('#fileInput').setInputFiles([
       {
@@ -47,7 +47,7 @@ test.describe('skill-gen web UI', () => {
   });
 
   test('language switch works in both directions', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
 
     await page.getByRole('button', { name: '繁中' }).click();
     await expect(page).toHaveURL(/index\.zh-TW\.html$/);
@@ -59,7 +59,7 @@ test.describe('skill-gen web UI', () => {
   });
 
   test('help modal opens and closes', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
 
     const modal = page.locator('#helpModal');
     await expect(modal).toHaveAttribute('hidden', '');
@@ -73,7 +73,7 @@ test.describe('skill-gen web UI', () => {
   });
 
   test('folder input label and hint are english on english page', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
 
     await expect(page.locator('label:has(#folderInput)')).toContainText('Folder Input');
     await expect(page.locator('#folderInput')).toHaveAttribute('title', 'Folder input');
@@ -81,19 +81,19 @@ test.describe('skill-gen web UI', () => {
   });
 
   test('output textarea has accessible label in both languages', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
     await expect(page.locator('#outputHeading')).toHaveText('Generated Output');
     await expect(page.locator('#output')).toHaveAttribute('aria-labelledby', 'outputHeading');
     await expect(page.locator('#output')).toHaveAttribute('title', 'Generated output');
 
-    await page.goto('/web/index.zh-TW.html');
+    await page.goto('index.zh-TW.html');
     await expect(page.locator('#outputHeading')).toHaveText('產生結果');
     await expect(page.locator('#output')).toHaveAttribute('aria-labelledby', 'outputHeading');
     await expect(page.locator('#output')).toHaveAttribute('title', '產生結果');
   });
 
   test('editing inputs invalidates stale generated output', async ({ page }) => {
-    await page.goto('/web/index.html');
+    await page.goto('index.html');
 
     page.on('dialog', (dialog) => dialog.dismiss());
 
