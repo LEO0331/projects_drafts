@@ -44,7 +44,7 @@ The committed sample and docs/skills.md are reviewed golden artifacts. Unit test
 
 ## Static analysis and module boundaries
 
-`npm run check:static --prefix tools/skill-gen` runs strict TypeScript checkJs, ESLint (including formatting rules), and tests of the architecture rules. Development-only tools have an isolated lockfile under `tooling/`; they are not included in Pages or needed for normal CLI execution. Use `npm run lint:fix --prefix tools/skill-gen` for safe automatic fixes.
+`npm run check:static --prefix tools/skill-gen` runs strict TypeScript checkJs, ESLint (including formatting rules), tests of the architecture rules, and the AST-based repository hygiene gate. Development-only tools have an isolated lockfile under `tooling/`; they are not included in Pages or needed for normal CLI execution. Use `npm run lint:fix --prefix tools/skill-gen` for safe automatic fixes.
 
 The public generator input/result types live in `types/contracts.d.ts`. The core accepts omitted fields for compatibility, defaults an omitted mode to preserve, and rejects explicit unsupported modes or non-string fields at runtime before parsing. TypeScript checks the core, CLI and browser adapter and compile-time negative examples. The shared normalized input has required fields and a closed mode union. The core's CommonJS and browser exports share the same API type.
 
@@ -76,3 +76,14 @@ The browser runtime safety suite uses controlled asynchronous reads and clipboar
 - fast-check runs three seeded properties (150 cases each): determinism and structural invariants for bounded arbitrary text, redaction of supported URL credential forms, and deduplication. Failing cases include a seed and shrink path for reproduction.
 - Stryker command-runner mutates selected validation and redaction guard expressions, with a blocking 80% mutation score (not a repository-wide score). The command runs the core and extraction regression suites in isolated sandboxes. Update the explicit mutation line ranges when these guard expressions move. This check is separate from the unchanged 85% line/function/branch coverage gate.
 - Advanced testing tools are development-only, isolated in tooling/advanced with pinned lockfile entries, and are not shipped in Pages.
+
+## Repository hygiene
+
+`npm run check:hygiene --prefix tools/skill-gen` runs regression tests of the hygiene checker plus a live check of the maintained application. It is included in `check:static` and therefore blocks `skill-gen-quality` on failures. The existing locked TypeScript compiler API inspects syntax rather than searching comments or strings.
+
+- TypeScript rejects unused local declarations and parameters in checked sources; ESLint continues to enforce unused-variable rules.
+- The checker detects unused named exports from the explicit CommonJS CLI and UMD core API objects via static named imports, destructured requires, namespace accesses and the browser SkillGen global.
+- It checks unused and undeclared direct dependencies separately for the application, static tooling and advanced-testing manifests. CLI-only tools and ambient Node types are accounted for through script/workflow/type configuration references.
+- Tests, maintained scripts and tooling count as consumers; samples, generated output, historical root projects and installed dependencies are excluded. This is a scoped heuristic, not a whole-program proof. Computed exports, dynamic loading, aliasing, runtime reflection, transitive dependency security and unused CSS/HTML are not exhaustively analyzed.
+
+The root [AGENTS.md](../../../AGENTS.md) and [README.md](../../../README.md) define the maintenance boundary. The educational Jest suite in testing/ is separate from the skill-gen quality gate. Its deliberately failing examples are opt-in; normal tests use a local mock.

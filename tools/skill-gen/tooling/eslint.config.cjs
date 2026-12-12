@@ -44,7 +44,7 @@ module.exports = [
       sourceType: 'script',
       globals: {
         document: 'readonly', window: 'readonly', navigator: 'readonly',
-        alert: 'readonly', FileReader: 'readonly', Blob: 'readonly', URL: 'readonly',
+        Blob: 'readonly', URL: 'readonly',
         HTMLElement: 'readonly', HTMLInputElement: 'readonly',
         HTMLSelectElement: 'readonly', HTMLTextAreaElement: 'readonly',
         HTMLButtonElement: 'readonly', SkillGen: 'readonly',

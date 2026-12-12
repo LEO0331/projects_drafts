@@ -18,7 +18,9 @@
     ],
     "typeRoots": [
       "./tooling/node_modules/@types"
-    ]
+    ],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "include": [
     "skillgen-core.js",
