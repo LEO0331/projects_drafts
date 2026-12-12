@@ -5,7 +5,12 @@
   "scripts": {
     "test": "node --test tests/unit/*.test.js",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=skillgen-core.js --test-coverage-lines=85 --test-coverage-functions=85 --test-coverage-branches=85 tests/unit/*.test.js",
-    "test:e2e": "playwright test -c playwright.config.js"
+    "test:e2e": "playwright test -c playwright.config.js",
+    "typecheck": "node tooling/node_modules/typescript/bin/tsc -p tsconfig.json",
+    "lint": "node tooling/node_modules/eslint/bin/eslint.js --config tooling/eslint.config.cjs skillgen-core.js cli.js web/script.js scripts/*.cjs --max-warnings 0",
+    "lint:fix": "npm run lint -- --fix",
+    "test:architecture": "node --test tooling/boundaries.test.cjs",
+    "check:static": "npm run typecheck && npm run lint && npm run test:architecture"
   },
   "devDependencies": {
     "@lhci/cli": "0.16.1",

@@ -30,7 +30,9 @@ jobs:
         with:
           node-version-file: tools/skill-gen/.node-version
           cache: npm
-          cache-dependency-path: tools/skill-gen/package-lock.json
+          cache-dependency-path: |
+            tools/skill-gen/package-lock.json
+            tools/skill-gen/tooling/package-lock.json
 
       - name: Setup Python for static test server
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -42,6 +44,12 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci --prefix tools/skill-gen --ignore-scripts
+
+      - name: Install locked static-analysis tooling
+        run: npm ci --prefix tools/skill-gen/tooling --ignore-scripts
+
+      - name: Typecheck, lint, formatting and architecture policy
+        run: npm run check:static --prefix tools/skill-gen
 
       - name: Unit tests and core coverage
         run: npm run test:coverage --prefix tools/skill-gen

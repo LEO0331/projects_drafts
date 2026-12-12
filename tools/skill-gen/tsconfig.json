@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ],
+    "typeRoots": [
+      "./tooling/node_modules/@types"
+    ]
+  },
+  "include": [
+    "skillgen-core.js",
+    "skillgen-core.d.ts",
+    "cli.js",
+    "web/script.js",
+    "types/**/*.ts"
+  ]
+}
