@@ -6,6 +6,8 @@ Run from the repository root. CI uses Node 22.23.5 (see `tools/skill-gen/.node-v
 
 ```bash
 npm ci --prefix tools/skill-gen --ignore-scripts
+npm ci --prefix tools/skill-gen/tooling --ignore-scripts
+npm run check:static --prefix tools/skill-gen
 npm test --prefix tools/skill-gen
 npm run test:coverage --prefix tools/skill-gen
 bash tools/skill-gen/tests/run-all.sh
@@ -37,3 +39,18 @@ node tools/skill-gen/cli.js --dir tools/skill-gen/samples/sticky-notes --out /tm
 ```
 
 The committed sample is a reference artifact; exact golden comparison is deferred to the advanced testing PR. Do not automatically rewrite the sample in CI.
+
+## Static analysis and module boundaries
+
+`npm run check:static --prefix tools/skill-gen` runs strict TypeScript checkJs, ESLint (including formatting rules), and tests of the architecture rules. Development-only tools have an isolated lockfile under `tooling/`; they are not included in Pages or needed for normal CLI execution. Use `npm run lint:fix --prefix tools/skill-gen` for safe automatic fixes.
+
+The public generator input/result types live in `types/contracts.d.ts`. The core accepts omitted fields for compatibility, defaults an omitted mode to preserve, and rejects explicit unsupported modes or non-string fields at runtime before parsing. TypeScript checks the core, CLI and browser adapter and compile-time negative examples. The shared normalized input has required fields and a closed mode union. The core's CommonJS and browser exports share the same API type.
+
+Dependency policy:
+
+- Core: no runtime imports and no direct browser/Node I/O globals. Only the shared global export is used in the browser.
+- CLI: may import the shared core and Node fs/path only.
+- Browser: may use DOM APIs and the shared SkillGen API; no Node imports or direct network APIs.
+- Build scripts: may use Node fs/path only.
+
+The ESLint AST checks enforce direct imports, require calls and dynamic import restrictions; this is not a security sandbox or a proof against indirect dependency access. Formatting checks cover quotes, semicolons, tabs, trailing whitespace and blank lines in maintained runtime JavaScript. Historical demos, test fixtures and parser behavior are not refactored by this PR.

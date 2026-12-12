@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
-const { generateSkillMarkdown } = require('./skillgen-core');
-const VALID_MODES = new Set(['preserve', 'modernize']);
+const { generateSkillMarkdown, isGeneratorMode } = require('./skillgen-core');
 
+/** @typedef {{ mode: string, dir?: string, index?: string, style?: string, script?: string, out?: string, name?: string, print?: boolean, help?: boolean }} CliArgs */
+
+/** @param {string[]} argv @returns {CliArgs} */
 function parseArgs(argv) {
+  /** @type {CliArgs} */
   const out = { mode: 'preserve' };
   for (let i = 2; i < argv.length; i += 1) {
     const key = argv[i];
@@ -23,6 +26,7 @@ function parseArgs(argv) {
   return out;
 }
 
+/** @param {string} key @param {string | undefined} value */
 function expectValue(key, value) {
   if (!value || value.startsWith('--')) {
     throw new Error(`Missing value for ${key}`);
@@ -39,18 +43,21 @@ function usage() {
   ].join('\n'));
 }
 
+/** @param {string} filePath */
 function readText(filePath) {
   return fs.readFileSync(filePath, 'utf8');
 }
 
+/** @param {CliArgs} args @returns {import('./types/contracts').NormalizedGeneratorInput} */
 function resolveInputs(args) {
-  if (!VALID_MODES.has(args.mode)) {
+  if (!isGeneratorMode(args.mode)) {
     throw new Error(`Invalid --mode "${args.mode}". Use preserve or modernize.`);
   }
 
   if (args.dir) {
     const base = path.resolve(args.dir);
     return {
+      mode: args.mode,
       sourceName: args.name || path.basename(base),
       indexHtml: readText(path.join(base, 'index.html')),
       styleCss: readText(path.join(base, 'style.css')),
@@ -60,6 +67,7 @@ function resolveInputs(args) {
 
   if (args.index && args.style && args.script) {
     return {
+      mode: args.mode,
       sourceName: args.name || path.basename(path.dirname(path.resolve(args.index))),
       indexHtml: readText(path.resolve(args.index)),
       styleCss: readText(path.resolve(args.style)),
@@ -79,7 +87,7 @@ function main() {
 
   try {
     const input = resolveInputs(args);
-    const { markdown } = generateSkillMarkdown({ ...input, mode: args.mode });
+    const { markdown } = generateSkillMarkdown(input);
     const outPath = path.resolve(args.out || 'SKILL.md');
     fs.writeFileSync(outPath, markdown, 'utf8');
 
@@ -89,7 +97,7 @@ function main() {
 
     console.log(`Generated ${outPath}`);
   } catch (err) {
-    console.error(`Error: ${err.message}`);
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     usage();
     process.exit(1);
   }

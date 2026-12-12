@@ -118,7 +118,6 @@ test('redacts credentials from dependency and other exported facts', () => {
 test('serializes metadata and preserves literal punctuation in extracted values', () => {
   const result = generateSkillMarkdown({
     sourceName: 'Forecast: "Today"\u2028Overview',
-    mode: 'preview',
     indexHtml: '<title>Week `one`\r\nForecast</title>'
   });
   const [, name, , source, mode, delimiter] = result.markdown.split('\n');
@@ -128,4 +127,20 @@ test('serializes metadata and preserves literal punctuation in extracted values'
   assert.equal(mode, 'mode: preserve');
   assert.equal(delimiter, '---');
   assert.ok(result.markdown.includes('- Base title: ``Week `one`  Forecast``'));
+});
+
+test('validates the shared generator input contract before extraction', () => {
+  for (const value of [null, undefined, [], 'text', 42]) {
+    assert.throws(() => generateSkillMarkdown(value), /input must be an object/);
+  }
+  for (const key of ['sourceName', 'indexHtml', 'styleCss', 'scriptJs']) {
+    for (const value of [null, 42, {}, []]) {
+      assert.throws(() => generateSkillMarkdown({ [key]: value }), new RegExp(key + ' must be a string'));
+    }
+  }
+  for (const mode of ['preview', '', null, 1]) {
+    assert.throws(() => generateSkillMarkdown({ mode }), /Invalid mode/);
+  }
+  assert.match(generateSkillMarkdown({}).markdown, /mode: preserve/);
+  assert.match(generateSkillMarkdown({ mode: 'modernize' }).markdown, /mode: modernize/);
 });

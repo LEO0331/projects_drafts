@@ -1,24 +1,36 @@
 (function () {
-  var fileInput = document.getElementById('fileInput');
-  var folderInput = document.getElementById('folderInput');
-  var featureNameEl = document.getElementById('featureName');
-  var modeEl = document.getElementById('mode');
-  var folderPathEl = document.getElementById('folderPath');
-  var cliHintEl = document.getElementById('cliHint');
-  var statusTextEl = document.getElementById('statusText');
+  /**
+   * @template {HTMLElement} T
+   * @param {string} id
+   * @param {new () => T} kind
+   * @returns {T}
+   */
+  function requireElement(id, kind) {
+    var element = document.getElementById(id);
+    if (!(element instanceof kind)) throw new Error('Missing or invalid element: ' + id);
+    return element;
+  }
+
+  var fileInput = requireElement('fileInput', HTMLInputElement);
+  var folderInput = requireElement('folderInput', HTMLInputElement);
+  var featureNameEl = requireElement('featureName', HTMLInputElement);
+  var modeEl = requireElement('mode', HTMLSelectElement);
+  var folderPathEl = requireElement('folderPath', HTMLInputElement);
+  var cliHintEl = requireElement('cliHint', HTMLElement);
+  var statusTextEl = requireElement('statusText', HTMLElement);
   var helpBtn = document.getElementById('helpBtn');
   var closeHelpBtn = document.getElementById('closeHelpBtn');
   var helpModal = document.getElementById('helpModal');
-  var langToggleBtn = document.getElementById('langToggleBtn');
+  const langToggleBtn = document.getElementById('langToggleBtn');
 
-  var indexEl = document.getElementById('indexHtml');
-  var styleEl = document.getElementById('styleCss');
-  var scriptEl = document.getElementById('scriptJs');
-  var outputEl = document.getElementById('output');
+  var indexEl = requireElement('indexHtml', HTMLTextAreaElement);
+  var styleEl = requireElement('styleCss', HTMLTextAreaElement);
+  var scriptEl = requireElement('scriptJs', HTMLTextAreaElement);
+  var outputEl = requireElement('output', HTMLTextAreaElement);
 
-  var generateBtn = document.getElementById('generateBtn');
-  var downloadBtn = document.getElementById('downloadBtn');
-  var copyBtn = document.getElementById('copyBtn');
+  var generateBtn = requireElement('generateBtn', HTMLButtonElement);
+  var downloadBtn = requireElement('downloadBtn', HTMLButtonElement);
+  var copyBtn = requireElement('copyBtn', HTMLButtonElement);
 
   var isZh = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
   var i18n = {
@@ -56,16 +68,19 @@
     }
   };
 
+  /** @param {keyof typeof i18n.en} key */
   function t(key) {
     return (isZh ? i18n.zh : i18n.en)[key];
   }
 
+  /** @param {string} msg @param {Record<string, string | number>} vars */
   function fmt(msg, vars) {
     return msg.replace(/\{([^}]+)\}/g, function (_, k) {
       return Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : _;
     });
   }
 
+  /** @param {string} text @param {'success' | 'error' | null} type */
   function setStatus(text, type) {
     statusTextEl.textContent = text;
     statusTextEl.classList.remove('success', 'error');
@@ -80,10 +95,11 @@
     copyBtn.disabled = true;
   }
 
+  /** @param {File} file @returns {Promise<string>} */
   function readFile(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result || ''); };
+      reader.onload = function () { resolve(typeof reader.result === 'string' ? reader.result : ''); };
       reader.onerror = reject;
       reader.readAsText(file);
     });
@@ -96,7 +112,9 @@
       : t('cliHintEmpty');
   }
 
+  /** @param {ArrayLike<File>} fileList */
   function fileMapFromList(fileList) {
+    /** @type {Record<string, File | undefined>} */
     var map = {};
     Array.from(fileList).forEach(function (f) {
       var name = f.name.toLowerCase();
@@ -107,6 +125,7 @@
     return map;
   }
 
+  /** @param {ArrayLike<File>} fileList @param {string} sourceLabel */
   async function hydrateFromFiles(fileList, sourceLabel) {
     var map = fileMapFromList(fileList);
     if (map['index.html']) indexEl.value = await readFile(map['index.html']);
@@ -135,7 +154,7 @@
 
   fileInput.addEventListener('change', function () {
     resetGeneratedOutput();
-    hydrateFromFiles(fileInput.files, t('sourceUpload')).catch(function (err) {
+    hydrateFromFiles(fileInput.files || [], t('sourceUpload')).catch(function (err) {
       setStatus(t('uploadErr') + err.message, 'error');
       alert(t('uploadErr') + err.message);
     });
@@ -143,7 +162,7 @@
 
   folderInput.addEventListener('change', function () {
     resetGeneratedOutput();
-    hydrateFromFiles(folderInput.files, t('sourceFolder')).catch(function (err) {
+    hydrateFromFiles(folderInput.files || [], t('sourceFolder')).catch(function (err) {
       setStatus(t('folderErr') + err.message, 'error');
       alert(t('folderErr') + err.message);
     });
@@ -205,6 +224,7 @@
 
     var sourceName = (featureNameEl.value || 'Mini Feature').trim();
     var mode = modeEl.value;
+    if (!SkillGen.isGeneratorMode(mode)) throw new Error('Invalid generator mode');
     var result = SkillGen.generateSkillMarkdown({
       sourceName: sourceName,
       mode: mode,
