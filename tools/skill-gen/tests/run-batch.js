@@ -40,6 +40,7 @@ function main() {
   fs.mkdirSync(OUT, { recursive: true });
 
   const all = fs.readdirSync(ROOT).filter(isEligibleDir).sort();
+  if (!all.length) throw new Error('No eligible feature directories found');
   let generated = 0;
   let warnFetch = 0;
   let warnStorage = 0;

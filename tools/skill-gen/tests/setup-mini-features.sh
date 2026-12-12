@@ -15,10 +15,17 @@ features=(
 )
 
 for f in "${features[@]}"; do
-  target="$ROOT/$f"
+  target="../$f"
   link="$MINI/$f"
-  if [[ -L "$link" || -e "$link" ]]; then
-    rm -rf "$link"
+  if [[ ! -d "$ROOT/$f" ]]; then
+    echo "Missing feature directory: $ROOT/$f" >&2
+    exit 1
+  fi
+  if [[ -L "$link" ]]; then
+    rm "$link"
+  elif [[ -e "$link" ]]; then
+    echo "Refusing to replace non-symlink: $link" >&2
+    exit 1
   fi
   ln -s "$target" "$link"
   echo "linked $link -> $target"

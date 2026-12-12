@@ -1,7 +1,7 @@
 # skill-gen
 
 ![status](https://img.shields.io/badge/status-active-2ea44f)
-![node](https://img.shields.io/badge/node-%3E%3D18-339933)
+![node](https://img.shields.io/badge/node-22.23.5-339933)
 ![output](https://img.shields.io/badge/output-SKILL.md%20%7C%20skills.md-1f6feb)
 
 Generate `SKILL.md` from `index.html`, `style.css`, and `script.js`.
@@ -52,11 +52,15 @@ GitHub Pages links (replace placeholders):
 - English: `https://<your-org>.github.io/<your-repo>/web/index.html`
 - Traditional Chinese: `https://<your-org>.github.io/<your-repo>/web/index.zh-TW.html`
 
+## CI quality gate and Pages deployment
+
+Every pull request runs `skill-gen-quality`, including unit tests with coverage thresholds, smoke/batch tests and Playwright against the exact Pages artifact. Deployment on `main` requires this job to succeed. See [testing.md](docs/testing.md) for local verification and required-check setup.
+
 ## Lighthouse CI + Pages Preview
 
 GitHub Action: `.github/workflows/lighthouse-pages.yml`
 
-- Deploys a temporary preview to GitHub Pages.
+- Builds a local static preview for Lighthouse; production deployment is a separate gated job.
 - Runs Lighthouse on both language pages.
 - Publishes temporary public Lighthouse report links in the Actions Job Summary.
 
