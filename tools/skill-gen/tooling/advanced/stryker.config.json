@@ -1,0 +1,32 @@
+{
+  "mutate": [
+    "skillgen-core.js:383-383",
+    "skillgen-core.js:416-416",
+    "skillgen-core.js:329-329"
+  ],
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test tests/unit/skillgen-core.test.js tests/unit/extraction.test.js"
+  },
+  "coverageAnalysis": "off",
+  "concurrency": 2,
+  "reporters": [
+    "clear-text",
+    "progress",
+    "json"
+  ],
+  "thresholds": {
+    "high": 90,
+    "low": 80,
+    "break": 80
+  },
+  "ignorePatterns": [
+    "tooling/**",
+    "output/**",
+    "web/**",
+    "tests/e2e/**"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  }
+}

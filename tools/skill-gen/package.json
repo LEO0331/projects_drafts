@@ -10,7 +10,8 @@
     "lint": "node tooling/node_modules/eslint/bin/eslint.js --config tooling/eslint.config.cjs skillgen-core.js cli.js web/script.js scripts/*.cjs --max-warnings 0",
     "lint:fix": "npm run lint -- --fix",
     "test:architecture": "node --test tooling/boundaries.test.cjs",
-    "check:static": "npm run typecheck && npm run lint && npm run test:architecture"
+    "check:static": "npm run typecheck && npm run lint && npm run test:architecture",
+    "test:mutation": "node tooling/advanced/node_modules/@stryker-mutator/core/bin/stryker.js run tooling/advanced/stryker.config.json"
   },
   "devDependencies": {
     "@lhci/cli": "0.16.1",

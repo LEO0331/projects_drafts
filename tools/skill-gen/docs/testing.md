@@ -7,9 +7,11 @@ Run from the repository root. CI uses Node 22.23.5 (see `tools/skill-gen/.node-v
 ```bash
 npm ci --prefix tools/skill-gen --ignore-scripts
 npm ci --prefix tools/skill-gen/tooling --ignore-scripts
+npm ci --prefix tools/skill-gen/tooling/advanced --ignore-scripts
 npm run check:static --prefix tools/skill-gen
 npm test --prefix tools/skill-gen
 npm run test:coverage --prefix tools/skill-gen
+npm run test:mutation --prefix tools/skill-gen
 bash tools/skill-gen/tests/run-all.sh
 node tools/skill-gen/scripts/build-pages.cjs
 (cd tools/skill-gen && ./node_modules/.bin/playwright install chromium)
@@ -38,7 +40,7 @@ After the new check has run successfully, go to Settings > Branches (or Rules > 
 node tools/skill-gen/cli.js --dir tools/skill-gen/samples/sticky-notes --out /tmp/sticky-notes.SKILL.md
 ```
 
-The committed sample is a reference artifact; exact golden comparison is deferred to the advanced testing PR. Do not automatically rewrite the sample in CI.
+The committed sample and docs/skills.md are reviewed golden artifacts. Unit tests compare the complete output byte-for-byte. Do not automatically rewrite either in CI; review and commit intentional changes together.
 
 ## Static analysis and module boundaries
 
@@ -65,3 +67,12 @@ The ESLint AST checks enforce direct imports, require calls and dynamic import r
 - CLI hints use a conservative shell-safe path subset rather than interpolating shell metacharacters. Explicit Windows drive and UNC paths use forward slashes; unsupported path characters require manually constructing the command. Paths beginning with a hyphen receive a relative prefix.
 
 The browser runtime safety suite uses controlled asynchronous reads and clipboard promises to reproduce race conditions without relying on arbitrary delays. It also covers partial uploads, duplicate and mixed folders, read failures, size limits, recovery and CLI hint construction. It runs against the deployed artifact via the existing E2E gate.
+
+## Advanced verification
+
+- Lexical extraction recognizes HTML attributes (quoted/unquoted), comments and raw-text elements, actual stylesheet links; CSS block preludes, nested groups, quoted values, comments, imports and keyframes; JS literal DOM calls, including getElementById, while ignoring common comment/string/regex lookalikes.
+- This remains a lightweight, dependency-free lexical extractor, not a standards-compliant HTML/CSS/JavaScript parser. Entity decoding, complex CSS nesting/custom-property blocks, template interpolation, full regex-vs-division grammar, dynamic selectors, scope resolution and arbitrary JavaScript escapes are outside its guarantees. Extraction never evaluates input source.
+- Golden tests compare the complete sticky-notes Markdown and run the actual CLI in folder and explicit-file modes. Playwright compares the actual CLI with the deployed browser artifact in both modes.
+- fast-check runs three seeded properties (150 cases each): determinism and structural invariants for bounded arbitrary text, redaction of supported URL credential forms, and deduplication. Failing cases include a seed and shrink path for reproduction.
+- Stryker command-runner mutates selected validation and redaction guard expressions, with a blocking 80% mutation score (not a repository-wide score). The command runs the core and extraction regression suites in isolated sandboxes. Update the explicit mutation line ranges when these guard expressions move. This check is separate from the unchanged 85% line/function/branch coverage gate.
+- Advanced testing tools are development-only, isolated in tooling/advanced with pinned lockfile entries, and are not shipped in Pages.
