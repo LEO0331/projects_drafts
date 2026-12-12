@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
-const { generateSkillMarkdown, isGeneratorMode } = require('./skillgen-core');
+const { generateSkillMarkdown, isGeneratorMode, MAX_INPUT_LENGTH } = require('./skillgen-core');
 
 /** @typedef {{ mode: string, dir?: string, index?: string, style?: string, script?: string, out?: string, name?: string, print?: boolean, help?: boolean }} CliArgs */
 
@@ -45,13 +45,42 @@ function usage() {
 
 /** @param {string} filePath */
 function readText(filePath) {
-  return fs.readFileSync(filePath, 'utf8');
+  const maxBytes = MAX_INPUT_LENGTH * 4 + 3;
+  const tooLarge = () => new Error('Input too large. Each file must be <= ' + MAX_INPUT_LENGTH + ' characters: ' + filePath);
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) throw new Error('Expected a regular input file: ' + filePath);
+  if (stat.size > maxBytes) throw tooLarge();
+
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile()) throw new Error('Expected a regular input file: ' + filePath);
+    if (opened.size > maxBytes) throw tooLarge();
+    // Keep the read bounded even if the file grows after the size check.
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let total = 0;
+    while (total < buffer.length) {
+      const count = fs.readSync(fd, buffer, total, buffer.length - total, null);
+      if (!count) break;
+      total += count;
+    }
+    if (total > maxBytes) throw tooLarge();
+    const content = buffer.toString('utf8', 0, total);
+    if (content.length > MAX_INPUT_LENGTH) throw tooLarge();
+    return content;
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /** @param {CliArgs} args @returns {import('./types/contracts').NormalizedGeneratorInput} */
 function resolveInputs(args) {
   if (!isGeneratorMode(args.mode)) {
     throw new Error(`Invalid --mode "${args.mode}". Use preserve or modernize.`);
+  }
+
+  if (args.dir && (args.index || args.style || args.script)) {
+    throw new Error('Do not combine --dir with explicit input files');
   }
 
   if (args.dir) {
@@ -79,13 +108,12 @@ function resolveInputs(args) {
 }
 
 function main() {
-  const args = parseArgs(process.argv);
-  if (args.help) {
-    usage();
-    process.exit(0);
-  }
-
   try {
+    const args = parseArgs(process.argv);
+    if (args.help) {
+      usage();
+      return;
+    }
     const input = resolveInputs(args);
     const { markdown } = generateSkillMarkdown(input);
     const outPath = path.resolve(args.out || 'SKILL.md');

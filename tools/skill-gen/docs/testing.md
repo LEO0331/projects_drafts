@@ -54,3 +54,14 @@ Dependency policy:
 - Build scripts: may use Node fs/path only.
 
 The ESLint AST checks enforce direct imports, require calls and dynamic import restrictions; this is not a security sandbox or a proof against indirect dependency access. Formatting checks cover quotes, semicolons, tabs, trailing whitespace and blank lines in maintained runtime JavaScript. Historical demos, test fixtures and parser behavior are not refactored by this PR.
+
+## Runtime input and UI safety
+
+- A nonempty file selection replaces all three source fields. Missing files remain empty and may be completed manually; cancelling the picker leaves the current draft unchanged.
+- File selection rejects duplicate required names (case-insensitively), mixed folder paths when the browser provides relative paths, and selections with no expected files. Plain multi-file uploads cannot establish file provenance.
+- File reads are bounded before decoding and checked against the shared 1,000,000 UTF-16 code-unit limit after decoding. Pasted content is checked before trimming. CLI reads use a bounded byte buffer, reject non-regular files and recheck the decoded length. A UTF-8 byte ceiling of four times the character limit plus three bytes permits multibyte input.
+- The UI uses revision-tagged empty, ready, loading, generating, generated and error states. File batches commit atomically; newer selections and manual edits invalidate earlier asynchronous operations. Generation is disabled while loading. Copy and download only consume the current generated revision. Late clipboard completion cannot update another revision's status.
+- Generation/read failures report a controlled error and do not retain stale output. The CLI rejects mixed folder/explicit-file modes and reports invalid flags without a stack trace.
+- CLI hints use a conservative shell-safe path subset rather than interpolating shell metacharacters. Explicit Windows drive and UNC paths use forward slashes; unsupported path characters require manually constructing the command. Paths beginning with a hyphen receive a relative prefix.
+
+The browser runtime safety suite uses controlled asynchronous reads and clipboard promises to reproduce race conditions without relying on arbitrary delays. It also covers partial uploads, duplicate and mixed folders, read failures, size limits, recovery and CLI hint construction. It runs against the deployed artifact via the existing E2E gate.

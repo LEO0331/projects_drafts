@@ -377,6 +377,7 @@
 
   return {
     generateSkillMarkdown: generateSkillMarkdown,
-    isGeneratorMode: isGeneratorMode
+    isGeneratorMode: isGeneratorMode,
+    MAX_INPUT_LENGTH: MAX_INPUT_LENGTH
   };
 });

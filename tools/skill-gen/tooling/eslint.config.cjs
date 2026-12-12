@@ -57,7 +57,7 @@ module.exports = [
   },
   {
     files: ['cli.js'],
-    languageOptions: { globals: nodeGlobals },
+    languageOptions: { globals: { ...nodeGlobals, Buffer: 'readonly' } },
     rules: {
       'architecture/boundaries': ['error', ['fs', 'path', 'node:fs', 'node:path', './skillgen-core']],
     },

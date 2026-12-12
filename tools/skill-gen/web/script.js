@@ -37,6 +37,16 @@
     en: {
       cliHintEmpty: 'Tip: enter a folder path to generate a CLI command.',
       loaded: 'Loaded {count}/3 expected files from {source}.',
+      loading: 'Reading selected files…',
+      ready: 'Inputs ready. Generate SKILL.md.',
+      editing: 'Provide all 3 files before generating.',
+      generationErr: 'Generation failed: ',
+      noFiles: 'No expected source files selected.',
+      duplicate: 'Duplicate source filename: {name}. Select only one feature.',
+      mixed: 'Select source files from one directory.',
+      tooLarge: '{name} exceeds the 1,000,000-character limit.',
+      unsafePath: 'No command generated: use a simple path with letters, numbers, spaces, dots, underscores, hyphens and forward slashes (Windows drive paths are supported).',
+      generating: 'Generating SKILL.md…',
       uploadErr: 'Failed to read uploaded files: ',
       folderErr: 'Failed to read folder files: ',
       missing: 'Provide all 3 files before generating.',
@@ -53,6 +63,16 @@
     zh: {
       cliHintEmpty: '提示：輸入資料夾路徑可自動產生 CLI 指令。',
       loaded: '已從 {source} 載入 {count}/3 個必要檔案。',
+      loading: '正在讀取選取的檔案…',
+      ready: '輸入已就緒，可產生 SKILL.md。',
+      editing: '請先提供 3 個必要檔案再產生。',
+      generationErr: '產生失敗：',
+      noFiles: '未選取必要的原始檔案。',
+      duplicate: '檔名重複：{name}。請只選取一個功能。',
+      mixed: '請選取同一個資料夾中的原始檔案。',
+      tooLarge: '{name} 超過 1,000,000 字元限制。',
+      unsafePath: '未產生指令：請使用英數字、文字、空格、句點、底線、連字號及正斜線的簡單路徑（支援 Windows 磁碟機路徑）。',
+      generating: '正在產生 SKILL.md…',
       uploadErr: '讀取上傳檔案失敗：',
       folderErr: '讀取資料夾檔案失敗：',
       missing: '請先提供 3 個必要檔案再產生。',
@@ -89,52 +109,118 @@
     }
   }
 
-  function resetGeneratedOutput() {
-    outputEl.value = '';
-    downloadBtn.disabled = true;
-    copyBtn.disabled = true;
+  /**
+   * @typedef {{ kind: 'empty' | 'ready' | 'loading' | 'generating' | 'error', revision: number }
+   * | { kind: 'generated', revision: number, markdown: string }} UiState
+   */
+  /** @type {UiState} */
+  var state = { kind: 'empty', revision: 0 };
+  const sourceNames = ['index.html', 'style.css', 'script.js'];
+
+  /** @param {UiState} next @param {string} message @param {'success' | 'error' | null} type */
+  function transition(next, message, type) {
+    state = next;
+    const generated = next.kind === 'generated';
+    outputEl.value = generated ? next.markdown : '';
+    downloadBtn.disabled = !generated;
+    copyBtn.disabled = !generated;
+    generateBtn.disabled = next.kind === 'loading' || next.kind === 'generating';
+    statusTextEl.dataset.state = next.kind;
+    setStatus(message, type);
   }
 
-  /** @param {File} file @returns {Promise<string>} */
-  function readFile(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(typeof reader.result === 'string' ? reader.result : ''); };
-      reader.onerror = reject;
-      reader.readAsText(file);
-    });
+  function inputKind() {
+    return indexEl.value.trim() && styleEl.value.trim() && scriptEl.value.trim() ? 'ready' : 'empty';
+  }
+
+  function inputChanged() {
+    const kind = inputKind();
+    transition({ kind, revision: state.revision + 1 }, t(kind === 'ready' ? 'ready' : 'editing'), null);
+  }
+
+  function clearInputs() {
+    indexEl.value = '';
+    styleEl.value = '';
+    scriptEl.value = '';
+  }
+
+  /** @param {unknown} error */
+  function errorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  /** @param {string} content @param {string} name */
+  function validateLength(content, name) {
+    if (content.length > SkillGen.MAX_INPUT_LENGTH) throw new Error(fmt(t('tooLarge'), { name }));
+    return content;
+  }
+
+  /** @param {File} file */
+  async function readFile(file) {
+    // Bound bytes before allocating text; decoded UTF-16 length is authoritative.
+    if (file.size > SkillGen.MAX_INPUT_LENGTH * 4 + 3) throw new Error(fmt(t('tooLarge'), { name: file.name }));
+    return validateLength(await file.text(), file.name);
   }
 
   function updateCliHint() {
-    var p = folderPathEl.value.trim();
-    cliHintEl.textContent = p
-      ? 'node tools/skill-gen/cli.js --dir "' + p + '" --out SKILL.md'
-      : t('cliHintEmpty');
+    let p = folderPathEl.value.trim();
+    if (!p) {
+      cliHintEl.textContent = t('cliHintEmpty');
+      return;
+    }
+    // Normalize explicit Windows drive/UNC paths only. Do not reinterpret arbitrary
+    // backslashes in POSIX or relative filenames.
+    if (/^[A-Za-z]:[\\/]/.test(p) || /^\\\\/.test(p)) p = p.replace(/\\/g, '/');
+    // A deliberately conservative cross-shell subset. Reject instead of guessing
+    // how shell metacharacters, control characters or expansion should be escaped.
+    if (!/^[\p{L}\p{N}\p{M} _./:-]+$/u.test(p)) {
+      cliHintEl.textContent = t('unsafePath');
+      return;
+    }
+    if (p.startsWith('-')) p = './' + p;
+    cliHintEl.textContent = 'node tools/skill-gen/cli.js --dir "' + p + '" --out SKILL.md';
   }
 
-  /** @param {ArrayLike<File>} fileList */
-  function fileMapFromList(fileList) {
-    /** @type {Record<string, File | undefined>} */
-    var map = {};
-    Array.from(fileList).forEach(function (f) {
-      var name = f.name.toLowerCase();
-      if (name === 'index.html' || name === 'style.css' || name === 'script.js') {
-        map[name] = f;
-      }
-    });
+  /** @param {File[]} files */
+  function fileMapFromList(files) {
+    /** @type {Map<string, File>} */
+    const map = new Map();
+    const parents = new Set();
+    for (const f of files) {
+      const name = f.name.toLowerCase();
+      if (!sourceNames.includes(name)) continue;
+      if (map.has(name)) throw new Error(fmt(t('duplicate'), { name }));
+      map.set(name, f);
+      const relative = f.webkitRelativePath || '';
+      parents.add(relative.slice(0, relative.lastIndexOf('/') + 1));
+    }
+    if (parents.size > 1) throw new Error(t('mixed'));
+    if (!map.size) throw new Error(t('noFiles'));
     return map;
   }
 
-  /** @param {ArrayLike<File>} fileList @param {string} sourceLabel */
-  async function hydrateFromFiles(fileList, sourceLabel) {
-    var map = fileMapFromList(fileList);
-    if (map['index.html']) indexEl.value = await readFile(map['index.html']);
-    if (map['style.css']) styleEl.value = await readFile(map['style.css']);
-    if (map['script.js']) scriptEl.value = await readFile(map['script.js']);
-
-    var found = Object.keys(map).length;
-    if (found > 0) {
-      setStatus(fmt(t('loaded'), { count: found, source: sourceLabel }), found === 3 ? 'success' : null);
+  /** @param {ArrayLike<File>} fileList @param {string} sourceLabel @param {'uploadErr' | 'folderErr'} errorKey */
+  async function hydrateFromFiles(fileList, sourceLabel, errorKey) {
+    const files = Array.from(fileList);
+    if (!files.length) return; // Picker cancellation is not a replacement.
+    const revision = state.revision + 1;
+    clearInputs();
+    transition({ kind: 'loading', revision }, t('loading'), null);
+    try {
+      const map = fileMapFromList(files);
+      // Read into a temporary snapshot; never commit a partial or stale batch.
+      const [html, css, js] = await Promise.all(sourceNames.map(name => {
+        const file = map.get(name);
+        return file ? readFile(file) : Promise.resolve('');
+      }));
+      if (state.revision !== revision) return;
+      indexEl.value = html;
+      styleEl.value = css;
+      scriptEl.value = js;
+      transition({ kind: inputKind(), revision }, fmt(t('loaded'), { count: map.size, source: sourceLabel }), null);
+    } catch (error) {
+      if (state.revision !== revision) return;
+      transition({ kind: 'error', revision }, t(errorKey) + errorMessage(error), 'error');
     }
   }
 
@@ -153,19 +239,13 @@
   }
 
   fileInput.addEventListener('change', function () {
-    resetGeneratedOutput();
-    hydrateFromFiles(fileInput.files || [], t('sourceUpload')).catch(function (err) {
-      setStatus(t('uploadErr') + err.message, 'error');
-      alert(t('uploadErr') + err.message);
-    });
+    void hydrateFromFiles(fileInput.files || [], t('sourceUpload'), 'uploadErr');
+    fileInput.value = '';
   });
 
   folderInput.addEventListener('change', function () {
-    resetGeneratedOutput();
-    hydrateFromFiles(folderInput.files || [], t('sourceFolder')).catch(function (err) {
-      setStatus(t('folderErr') + err.message, 'error');
-      alert(t('folderErr') + err.message);
-    });
+    void hydrateFromFiles(folderInput.files || [], t('sourceFolder'), 'folderErr');
+    folderInput.value = '';
   });
 
   folderPathEl.addEventListener('input', updateCliHint);
@@ -206,41 +286,36 @@
   });
 
   [indexEl, styleEl, scriptEl, featureNameEl, modeEl].forEach(function (el) {
-    el.addEventListener('input', resetGeneratedOutput);
-    el.addEventListener('change', resetGeneratedOutput);
+    el.addEventListener('input', inputChanged);
+    el.addEventListener('change', inputChanged);
   });
+  transition(state, statusTextEl.textContent || t('editing'), null);
 
   generateBtn.addEventListener('click', function () {
-    var indexHtml = indexEl.value.trim();
-    var styleCss = styleEl.value.trim();
-    var scriptJs = scriptEl.value.trim();
-
-    if (!indexHtml || !styleCss || !scriptJs) {
-      resetGeneratedOutput();
-      setStatus(t('missing'), 'error');
-      alert(t('missingAlert'));
-      return;
+    if (state.kind === 'loading' || state.kind === 'generating') return;
+    const revision = state.revision + 1;
+    transition({ kind: 'generating', revision }, t('generating'), null);
+    try {
+      const indexHtml = validateLength(indexEl.value, 'index.html').trim();
+      const styleCss = validateLength(styleEl.value, 'style.css').trim();
+      const scriptJs = validateLength(scriptEl.value, 'script.js').trim();
+      if (!indexHtml || !styleCss || !scriptJs) {
+        transition({ kind: 'error', revision }, t('missing'), 'error');
+        return;
+      }
+      const sourceName = (featureNameEl.value || 'Mini Feature').trim();
+      const mode = modeEl.value;
+      if (!SkillGen.isGeneratorMode(mode)) throw new Error('Invalid generator mode');
+      const result = SkillGen.generateSkillMarkdown({ sourceName, mode, indexHtml, styleCss, scriptJs });
+      transition({ kind: 'generated', revision, markdown: result.markdown }, fmt(t('generated'), { name: sourceName }), 'success');
+    } catch (error) {
+      transition({ kind: 'error', revision }, t('generationErr') + errorMessage(error), 'error');
     }
-
-    var sourceName = (featureNameEl.value || 'Mini Feature').trim();
-    var mode = modeEl.value;
-    if (!SkillGen.isGeneratorMode(mode)) throw new Error('Invalid generator mode');
-    var result = SkillGen.generateSkillMarkdown({
-      sourceName: sourceName,
-      mode: mode,
-      indexHtml: indexHtml,
-      styleCss: styleCss,
-      scriptJs: scriptJs
-    });
-
-    outputEl.value = result.markdown;
-    downloadBtn.disabled = false;
-    copyBtn.disabled = false;
-    setStatus(fmt(t('generated'), { name: sourceName }), 'success');
   });
 
   downloadBtn.addEventListener('click', function () {
-    var blob = new Blob([outputEl.value], { type: 'text/markdown;charset=utf-8' });
+    if (state.kind !== 'generated') return;
+    var blob = new Blob([state.markdown], { type: 'text/markdown;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -251,7 +326,7 @@
   });
 
   copyBtn.addEventListener('click', function () {
-    if (!outputEl.value.trim()) {
+    if (state.kind !== 'generated') {
       setStatus(t('noOutput'), 'error');
       return;
     }
@@ -261,10 +336,11 @@
       return;
     }
 
-    navigator.clipboard.writeText(outputEl.value).then(function () {
-      setStatus(t('copied'), 'success');
+    const revision = state.revision;
+    navigator.clipboard.writeText(state.markdown).then(function () {
+      if (state.revision === revision) setStatus(t('copied'), 'success');
     }).catch(function () {
-      setStatus(t('clipboardBlocked'), 'error');
+      if (state.revision === revision) setStatus(t('clipboardBlocked'), 'error');
     });
   });
 })();

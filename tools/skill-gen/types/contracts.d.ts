@@ -53,6 +53,7 @@ export type GeneratorResult = {
 };
 
 export type GeneratorApi = {
+  readonly MAX_INPUT_LENGTH: number;
   generateSkillMarkdown(input: GeneratorInput): GeneratorResult;
   isGeneratorMode(value: unknown): value is GeneratorMode;
 };

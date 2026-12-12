@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { generateSkillMarkdown } = require('../../skillgen-core');
+const { generateSkillMarkdown, MAX_INPUT_LENGTH } = require('../../skillgen-core');
 
 const richInput = {
   sourceName: 'My Feature++',
@@ -93,11 +93,10 @@ test('handles empty/basic inputs and fallback branches', () => {
 });
 
 test('throws for oversized content', () => {
-  const tooBig = 'a'.repeat(1000001);
-  assert.throws(
-    () => generateSkillMarkdown({ indexHtml: tooBig, styleCss: '', scriptJs: '' }),
-    /Input too large/
-  );
+  const tooBig = 'a'.repeat(MAX_INPUT_LENGTH + 1);
+  for (const key of ['indexHtml', 'styleCss', 'scriptJs']) {
+    assert.throws(() => generateSkillMarkdown({ [key]: tooBig }), /Input too large/);
+  }
 });
 
 test('redacts credentials from dependency and other exported facts', () => {
