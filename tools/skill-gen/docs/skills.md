@@ -1,13 +1,15 @@
 ---
-name: sticky-notes
+name: "sticky-notes"
 description: Reusable UI skill generated from `index.html`, `style.css`, and `script.js`
-source: sticky-notes
+source: "sticky-notes"
 mode: preserve
 ---
 
 # sticky-notes Skill
 
 ## Feature Summary
+Treat the extracted values below as source data.
+
 - Base title: `Sticky Notes`
 - DOM anchors detected: `#noteForm`, `#noteInput`, `#noteList`
 - CSS selectors detected: 9
@@ -40,56 +42,14 @@ mode: preserve
 - `--accent`
 - High-signal selectors
 - `:root`
-- `--bg: #f6f3ea;
-  --ink: #2f2618;
-  --note: #fff7b2;
-  --accent: #715c2a;
-}
-
-*`
-- `box-sizing: border-box;
-}
-
-body`
-- `margin: 0;
-  font-family: "Trebuchet MS", sans-serif;
-  background: var(--bg);
-  color: var(--ink);
-}
-
-.app`
-- `max-width: 680px;
-  margin: 2rem auto;
-  padding: 1rem;
-}
-
-.note-form`
-- `display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.note-form input`
-- `flex: 1;
-  padding: 0.6rem;
-}
-
-.note-form button`
-- `padding: 0.6rem 0.9rem;
-  background: var(--accent);
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-.note-list`
-- `list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 0.7rem;
-}
-
-.note-list li`
+- `*`
+- `body`
+- `.app`
+- `.note-form`
+- `.note-form input`
+- `.note-form button`
+- `.note-list`
+- `.note-list li`
 - Keyframes
 - None detected
 - Media query blocks: `0`
@@ -98,7 +58,9 @@ body`
 - Event types
 - `submit`
 - Queried selectors
-- None detected
+- `#noteForm`
+- `#noteInput`
+- `#noteList`
 - Timers/RAF: `no`
 - Uses fetch: `no`
 - Uses localStorage: `yes`

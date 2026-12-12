@@ -30,91 +30,250 @@
     return items.slice(0, limit);
   }
 
-  /**
-   * @param {string} text
-   * @param {RegExp} regex
-   */
-  function safeMatchAll(text, regex) {
-    var out = [];
-    var match;
-    while ((match = regex.exec(text)) !== null) {
-      out.push(match);
+  /** @param {string} html @param {number} start */
+  function tagEnd(html, start) {
+    var quote = '';
+    for (var i = start; i < html.length; i++) {
+      var c = html[i];
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      } else if (c === '>') {
+        return i;
+      }
     }
-    return out;
+    return -1;
+  }
+
+  /** @param {string} text */
+  function attributes(text) {
+    /** @type {Map<string, string>} */
+    var result = new Map();
+    var pattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+    for (var match of text.matchAll(pattern)) {
+      var key = match[1].toLowerCase();
+      if (!result.has(key)) result.set(key, match[2] ?? match[3] ?? match[4] ?? '');
+    }
+    return result;
   }
 
   /**
+   * Lexical HTML extraction, without constructing a DOM or executing input.
    * @param {string} html
    * @returns {HtmlFacts}
    */
   function extractHtmlFacts(html) {
-    var titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
-    var ids = uniq(safeMatchAll(html, /\sid=["']([^"']+)["']/gi).map(function (m) { return m[1]; }));
-    var classes = uniq(
-      safeMatchAll(html, /\sclass=["']([^"']+)["']/gi)
-        .map(function (m) { return m[1].split(/\s+/); })
-        .flat()
-    );
-    var scripts = uniq(safeMatchAll(html, /<script[^>]+src=["']([^"']+)["'][^>]*>/gi).map(function (m) { return m[1]; }));
-    var stylesheets = uniq(safeMatchAll(html, /<link[^>]+href=["']([^"']+)["'][^>]*>/gi).map(function (m) { return m[1]; }));
-
-    return {
-      title: titleMatch ? titleMatch[1].trim() : 'Untitled Feature',
-      ids: ids,
-      classes: classes,
-      scripts: scripts,
-      stylesheets: stylesheets
-    };
+    var title = 'Untitled Feature';
+    var foundTitle = false;
+    /** @type {string[]} */
+    var ids = [];
+    /** @type {string[]} */
+    var classes = [];
+    /** @type {string[]} */
+    var scripts = [];
+    /** @type {string[]} */
+    var stylesheets = [];
+    var pattern = /<!--|<!|<\/?([a-z][\w:-]*)(?=[\s/>]|$)/gi;
+    var match;
+    while ((match = pattern.exec(html)) !== null) {
+      if (match[0] === '<!--') {
+        var commentEnd = html.indexOf('-->', pattern.lastIndex);
+        pattern.lastIndex = commentEnd < 0 ? html.length : commentEnd + 3;
+        continue;
+      }
+      var end = tagEnd(html, pattern.lastIndex);
+      if (end < 0) break;
+      var attrText = html.slice(pattern.lastIndex, end);
+      pattern.lastIndex = end + 1;
+      if (!match[1] || match[0].startsWith('</')) continue;
+      var name = match[1].toLowerCase();
+      var attrs = attributes(attrText);
+      var id = attrs.get('id');
+      var className = attrs.get('class');
+      if (id) ids.push(id);
+      if (className) {
+        for (var item of className.split(/\s+/)) classes.push(item);
+      }
+      var src = attrs.get('src');
+      if (name === 'script' && src) scripts.push(src);
+      var href = attrs.get('href');
+      if (name === 'link' && href && (attrs.get('rel') || '').toLowerCase().split(/\s+/).includes('stylesheet')) {
+        stylesheets.push(href);
+      }
+      if (name === 'plaintext') break;
+      if (['script', 'style', 'title', 'textarea', 'xmp', 'iframe', 'noembed', 'noframes'].includes(name)) {
+        var close = new RegExp('</' + name + '(?=[\\s/>]|$)', 'gi');
+        close.lastIndex = pattern.lastIndex;
+        var closing = close.exec(html);
+        if (name === 'title' && !foundTitle) {
+          title = html.slice(pattern.lastIndex, closing ? closing.index : html.length).trim();
+          foundTitle = true;
+        }
+        pattern.lastIndex = closing ? closing.index : html.length;
+      }
+    }
+    return { title, ids: uniq(ids), classes: uniq(classes), scripts: uniq(scripts), stylesheets: uniq(stylesheets) };
   }
 
   /**
+   * Scan CSS statements and block preludes, respecting quoted values,
+   * comments, escapes and bracket/parenthesis nesting.
    * @param {string} css
    * @returns {CssFacts}
    */
   function extractCssFacts(css) {
-    var cssVars = uniq(safeMatchAll(css, /--([a-z0-9-]+)\s*:/gi).map(function (m) { return '--' + m[1]; }));
-    var imports = uniq(safeMatchAll(css, /@import\s+url\(([^)]+)\)/gi).map(function (m) { return m[1].replace(/["']/g, '').trim(); }));
-    var mediaQueries = safeMatchAll(css, /@media\s+[^\{]+\{/gi).length;
-    var keyframes = uniq(safeMatchAll(css, /@keyframes\s+([a-z0-9_-]+)/gi).map(function (m) { return m[1]; }));
+    /** @type {string[]} */
+    var cssVars = [];
+    /** @type {string[]} */
+    var imports = [];
+    /** @type {string[]} */
+    var keyframes = [];
+    /** @type {string[]} */
+    var selectors = [];
+    var mediaQueries = 0;
+    /** @type {('rule' | 'group' | 'keyframes' | 'step')[]} */
+    var blocks = [];
+    var depth = 0;
+    var segment = '';
+    var offset = 0;
 
-    var selectorMatches = safeMatchAll(css, /(^|\})\s*([^\{\}@][^\{]*)\{/gim).map(function (m) {
-      return m[2].trim();
-    });
-    var selectors = uniq(selectorMatches).filter(function (s) { return s && s.length < 120; });
+    /** @param {string} statement */
+    function readStatement(statement) {
+      var custom = /^--([\w-]+)\s*:/.exec(statement);
+      if (custom && blocks.length) cssVars.push('--' + custom[1]);
+      var imported = /^@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"([^"]*)"|'([^']*)')/i.exec(statement);
+      if (imported) imports.push(imported[1] ?? imported[2] ?? imported[3] ?? imported[4] ?? imported[5]);
+    }
 
-    return {
-      cssVars: cssVars,
-      imports: imports,
-      mediaQueries: mediaQueries,
-      keyframes: keyframes,
-      selectors: selectors
-    };
+    var tokens = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|[()[\]{};]/g;
+    for (var token of css.matchAll(tokens)) {
+      var value = token[0];
+      segment += css.slice(offset, token.index);
+      offset = (token.index ?? offset) + value.length;
+      if (value.startsWith('/*')) {
+        segment += ' ';
+        continue;
+      }
+      if (value === '(' || value === '[') depth++;
+      if ((value === ')' || value === ']') && depth) depth--;
+      if (depth || !['{', '}', ';'].includes(value)) {
+        segment += value;
+        continue;
+      }
+      var statement = segment.trim();
+      segment = '';
+      if (value === '{') {
+        var keyframe = /^@(?:-\w+-)?keyframes\s+([\w-]+)/i.exec(statement);
+        if (keyframe) {
+          keyframes.push(keyframe[1]);
+          blocks.push('keyframes');
+        } else if (statement.startsWith('@')) {
+          if (/^@media\b/i.test(statement)) mediaQueries++;
+          blocks.push('group');
+        } else if (blocks[blocks.length - 1] === 'keyframes') {
+          blocks.push('step');
+        } else {
+          if (statement && statement.length < 120) selectors.push(statement);
+          blocks.push('rule');
+        }
+      } else {
+        readStatement(statement);
+        if (value === '}') blocks.pop();
+      }
+    }
+    readStatement((segment + css.slice(offset)).trim());
+    return { cssVars: uniq(cssVars), imports: uniq(imports), mediaQueries, keyframes: uniq(keyframes), selectors: uniq(selectors) };
   }
 
   /**
+   * Skip a probable regex literal in expression-start position. This is a
+   * lexical heuristic, not JavaScript grammar or scope analysis.
+   * @param {string} js
+   * @param {number} start
+   */
+  function regexEnd(js, start) {
+    var inClass = false;
+    for (var i = start; i < js.length; i++) {
+      var c = js[i];
+      if (c === '\n' || c === '\r') return -1;
+      if (c === '\\') {
+        i++;
+      } else if (c === '[') {
+        inClass = true;
+      } else if (c === ']') {
+        inClass = false;
+      } else if (c === '/' && !inClass) {
+        while (/[a-z]/i.test(js[i + 1] || '')) i++;
+        return i + 1;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Identify static literal call arguments and behavior identifiers in code
+   * tokens, not comments or string contents. Dynamic expressions are unknown.
    * @param {string} js
    * @returns {JsFacts}
    */
   function extractJsFacts(js) {
-    var eventTypes = uniq(safeMatchAll(js, /addEventListener\(\s*["']([^"']+)["']/g).map(function (m) { return m[1]; }));
-    var querySelectors = uniq(safeMatchAll(js, /querySelector(All)?\(\s*["']([^"']+)["']/g).map(function (m) { return m[2]; }));
+    /** @type {{ value: string, literal: boolean }[]} */
+    var code = [];
+    /** @type {string[]} */
+    var urls = [];
+    var tokens = /(\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60)|([A-Za-z_$][\w$]*|\?\.|=>|[^\s])/g;
+    var match;
+    while ((match = tokens.exec(js)) !== null) {
+      if (match[1]) continue;
+      if (match[2]) {
+        var raw = match[2].slice(1, -1);
+        var dynamic = match[2][0] === '\x60' && raw.includes('$' + '{');
+        var value = raw.replace(/\\(['"\\])/g, '$1');
+        for (var url of value.match(/https?:\/\/[^"'\x60\s)]+/g) || []) urls.push(url);
+        code.push({ value: dynamic ? '' : value, literal: true });
+        continue;
+      }
+      var word = match[3];
+      var previous = code[code.length - 1];
+      if (word === '/' && (!previous || (!previous.literal && ['=', '(', '[', '{', ',', ':', ';', '!', '?', 'return', '=>'].includes(previous.value)))) {
+        var end = regexEnd(js, tokens.lastIndex);
+        if (end >= 0) {
+          tokens.lastIndex = end;
+          code.push({ value: '', literal: true });
+          continue;
+        }
+      }
+      code.push({ value: word, literal: false });
+    }
 
-    var usesFetch = /\bfetch\s*\(/.test(js);
-    var usesLocalStorage = /\blocalStorage\b/.test(js);
-    var usesSessionStorage = /\bsessionStorage\b/.test(js);
-    var usesTimers = /\b(setTimeout|setInterval|requestAnimationFrame)\b/.test(js);
-
-    var urls = uniq(safeMatchAll(js, /https?:\/\/[^"'`\s)]+/g).map(function (m) { return m[0]; }));
-
-    return {
-      eventTypes: eventTypes,
-      querySelectors: querySelectors,
-      usesFetch: usesFetch,
-      usesLocalStorage: usesLocalStorage,
-      usesSessionStorage: usesSessionStorage,
-      usesTimers: usesTimers,
-      urls: urls
-    };
+    /** @type {string[]} */
+    var eventTypes = [];
+    /** @type {string[]} */
+    var querySelectors = [];
+    var usesFetch = false;
+    var usesLocalStorage = false;
+    var usesSessionStorage = false;
+    var usesTimers = false;
+    for (var i = 0; i < code.length; i++) {
+      var token = code[i];
+      if (token.literal) continue;
+      var name = token.value;
+      var next = code[i + 1];
+      var arg = code[i + 2];
+      var after = code[i + 3];
+      var member = code[i - 1];
+      if (name === 'localStorage') usesLocalStorage = true;
+      if (name === 'sessionStorage') usesSessionStorage = true;
+      if (!next || next.literal || next.value !== '(') continue;
+      if (name === 'fetch') usesFetch = true;
+      if (['setTimeout', 'setInterval', 'requestAnimationFrame'].includes(name)) usesTimers = true;
+      if (!member || member.literal || !['.', '?.'].includes(member.value) || !arg || !arg.literal || !arg.value || !after || after.literal || ![',', ')'].includes(after.value)) continue;
+      if (name === 'addEventListener') eventTypes.push(arg.value);
+      if (name === 'querySelector' || name === 'querySelectorAll') querySelectors.push(arg.value);
+      if (name === 'getElementById') querySelectors.push('#' + arg.value);
+    }
+    return { eventTypes: uniq(eventTypes), querySelectors: uniq(querySelectors), usesFetch, usesLocalStorage, usesSessionStorage, usesTimers, urls: uniq(urls) };
   }
 
   /**
