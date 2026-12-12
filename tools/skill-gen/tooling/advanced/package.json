@@ -5,5 +5,13 @@
   "devDependencies": {
     "fast-check": "4.11.0",
     "@stryker-mutator/core": "10.1.1"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.9"
+    },
+    "typed-rest-client": {
+      "qs": "6.17.1"
+    }
   }
 }

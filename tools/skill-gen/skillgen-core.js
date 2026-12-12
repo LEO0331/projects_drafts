@@ -150,7 +150,7 @@
     for (var token of css.matchAll(tokens)) {
       var value = token[0];
       segment += css.slice(offset, token.index);
-      offset = token.index + value.length;
+      offset = (token.index ?? offset) + value.length;
       if (value.startsWith('/*')) {
         segment += ' ';
         continue;
