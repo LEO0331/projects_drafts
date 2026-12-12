@@ -8,6 +8,10 @@ on:
       - "gitlab-api-test-python-generator-cli/poetry.lock"
       - "testing/package.json"
       - "testing/package-lock.json"
+      - "testing/fn.js"
+      - "testing/fn.test.js"
+      - "testing/examples/**"
+      - "testing/jest*.config.js"
 
 permissions:
   contents: read
@@ -64,4 +68,6 @@ jobs:
           node -e "const assert = require('node:assert/strict'); const p = require('./package-lock.json'); const entries = Object.entries(p.packages).filter(([path]) => path.endsWith('/minimatch')); assert.ok(entries.length > 0, 'minimatch is missing from the lockfile'); for (const [path, pkg] of entries) assert.equal(pkg.version, '11.0.10', path); assert.equal(require('minimatch/package.json').version, '11.0.10')"
       - name: Verify Jest test discovery
         working-directory: testing
-        run: npx --no-install jest --listTests --runInBand
+        run: |
+          npx --no-install jest --listTests --runInBand
+          npm test

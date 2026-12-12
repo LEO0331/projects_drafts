@@ -137,6 +137,5 @@ if (require.main === module) {
 
 module.exports = {
   parseArgs,
-  resolveInputs,
-  usage
+  resolveInputs
 };

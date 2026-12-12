@@ -6,7 +6,7 @@
 
 Generate `SKILL.md` from `index.html`, `style.css`, and `script.js`.
 
-GitHub repo placeholder: `https://github.com/<your-org>/<your-repo>`
+Repository: [LEO0331/projects_drafts](https://github.com/LEO0331/projects_drafts). See [repository governance](../../AGENTS.md).
 
 ## Docs bundle
 
@@ -47,14 +47,14 @@ Open `tools/skill-gen/web/index.html` in a browser.
 - English: `index.html`
 - Traditional Chinese: `index.zh-TW.html`
 
-GitHub Pages links (replace placeholders):
+GitHub Pages paths relative to the deployed site root:
 
-- English: `https://<your-org>.github.io/<your-repo>/web/index.html`
-- Traditional Chinese: `https://<your-org>.github.io/<your-repo>/web/index.zh-TW.html`
+- English: `index.html`
+- Traditional Chinese: `index.zh-TW.html`
 
 ## CI quality gate and Pages deployment
 
-Every pull request runs `skill-gen-quality`, including unit tests with coverage thresholds, smoke/batch tests and Playwright against the exact Pages artifact. Deployment on `main` requires this job to succeed. See [testing.md](docs/testing.md) for local verification and required-check setup.
+Every pull request runs `skill-gen-quality`, including static analysis and hygiene, unit/property/golden tests with coverage thresholds, targeted mutation testing, smoke/batch tests and Playwright against the exact Pages artifact. Deployment on `main` requires this job to succeed. See [testing.md](docs/testing.md) for local verification and required-check setup.
 
 ## Lighthouse CI + Pages Preview
 

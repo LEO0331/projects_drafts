@@ -3,7 +3,9 @@
     "jest": "^30.5.2"
   },
   "scripts": {
-    "test": "jest --watchAll"
+    "test": "jest --runInBand",
+    "test:watch": "jest --watchAll",
+    "test:examples": "jest --config jest.examples.config.js --runInBand"
   },
   "overrides": {
     "glob": "14.0.2",

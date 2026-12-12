@@ -1,3 +1,4 @@
-//此測試檔案預設僅需要匯出一個空的即可運作（全部使用官方預設即可）
 module.exports = {
+  testEnvironment: 'node',
+  testMatch: ['<rootDir>/fn.test.js']
 };
